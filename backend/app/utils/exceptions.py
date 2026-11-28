@@ -19,13 +19,9 @@ class APIResponse(BaseModel, Generic[T]):
     error: Optional[ErrorDetail] = None
 
 def create_success_response(message: Optional[str] = None, data: Any = None, meta: Optional[Dict[str, Any]] = None) -> dict:
-    """Helper to generate a successful response dictionary following the standard structure."""
-    return APIResponse(
-        success=True,
-        message=message if message is not None else "Operation successful",
-        data=data if data is not None else {},
-        meta=meta if meta is not None else {},
-    ).model_dump()
+    """Backwards-compatible alias for app.utils.responses.ok()."""
+    from app.utils.responses import ok
+    return ok(data=data, meta=meta, message=message)
 
 class BaseAppException(Exception):
     """Base exception for all custom API exceptions"""
@@ -106,3 +102,49 @@ class RateLimitedError(BaseAppException):
 class InternalServerError(BaseAppException):
     def __init__(self, message: str, meta: Optional[Dict[str, Any]] = None):
         super().__init__(status_code=500, code="INTERNAL_ERROR", message=message, meta=meta)
+
+
+# ---------------------------------------------------------------------------
+# Domain-specific error codes (see "Error Codes Reference" in docs/backend.md)
+# ---------------------------------------------------------------------------
+class PhoneAlreadyRegisteredError(BaseAppException):
+    def __init__(self, message: str = "Phone number is already registered"):
+        super().__init__(
+            status_code=409, code="PHONE_ALREADY_REGISTERED", message=message,
+            fields={"phoneNumber": "Already in use"},
+        )
+
+
+class AccountLockedError(BaseAppException):
+    def __init__(self, message: str = "Too many failed login attempts. Try again later."):
+        super().__init__(status_code=423, code="ACCOUNT_LOCKED", message=message)
+
+
+class InvalidOTPError(BaseAppException):
+    def __init__(self, message: str = "The code you entered is invalid."):
+        super().__init__(status_code=400, code="INVALID_OTP", message=message)
+
+
+class OTPExpiredError(BaseAppException):
+    def __init__(self, message: str = "The code has expired. Request a new one."):
+        super().__init__(status_code=410, code="OTP_EXPIRED", message=message)
+
+
+class PoolAlreadyLockedError(BaseAppException):
+    def __init__(self, message: str = "The pool is already locked."):
+        super().__init__(status_code=409, code="POOL_ALREADY_LOCKED", message=message)
+
+
+class NoActivePoolError(BaseAppException):
+    def __init__(self, message: str = "No open pool exists for the requested catalog item."):
+        super().__init__(status_code=404, code="NO_ACTIVE_POOL", message=message)
+
+
+class NoMatchingCatalogItemError(BaseAppException):
+    def __init__(self, message: str = "Could not confidently match any catalog item."):
+        super().__init__(status_code=400, code="NO_MATCHING_CATALOG_ITEM", message=message)
+
+
+class ParseFailedError(BaseAppException):
+    def __init__(self, message: str = "Could not confidently parse the input. Please try rephrasing or select a catalog item manually."):
+        super().__init__(status_code=422, code="PARSE_FAILED", message=message)

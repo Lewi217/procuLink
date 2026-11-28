@@ -1,334 +1,187 @@
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Layers, FileDown, Check, Sparkles } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { Plus, Pencil, Trash2 } from 'lucide-react';
+import { api } from '../../api/client';
+import { useApi } from '../../hooks/useApi';
+import {
+  PageHeader, PoolBar, StatusBadge, Loading, ErrorNotice, Empty, Modal, Field, Notice, fieldErrors,
+} from '../../components/common';
+import { qty, kes, shortRef, dateTime, unitLabel } from '../../lib/format';
+import { loadPoolsFor } from './Overview';
 import './Buyer.css';
 
-export default function RequestMaterial() {
+const TABS = [
+  { key: 'active', label: 'Active', match: ['PARSED', 'POOLING'] },
+  { key: 'locked', label: 'Locked', match: ['LOCKED'] },
+  { key: 'fulfilled', label: 'Fulfilled', match: ['FULFILLED'] },
+  { key: 'cancelled', label: 'Cancelled', match: ['CANCELLED'] },
+  { key: 'all', label: 'All', match: null },
+];
+
+export default function MyRfqs() {
   const navigate = useNavigate();
+  const [tab, setTab] = useState('active');
+  const [editing, setEditing] = useState(null);
+  const [cancelling, setCancelling] = useState(null);
+  const [flash, setFlash] = useState(null);
 
-  const [rawText, setRawText] = useState(
-    'I need 200 kg of mild steel flat bars, 40 x 6 mm, 6 m lengths. Deliver to Industrial Area, Nairobi by 14 October.'
-  );
-
-  const [parsedMaterial, setParsedMaterial] = useState('Mild steel flat bars');
-  const [parsedSize, setParsedSize] = useState('40 x 6 mm · 6 m lengths');
-  const [quantity, setQuantity] = useState(200);
-  const [unit, setUnit] = useState('kg');
-  const [deliveryLocation, setDeliveryLocation] = useState('Industrial Area, Nairobi');
-  const [requiredBy, setRequiredBy] = useState('14 Oct 2026');
-  
-  const [activeTab, setActiveTab] = useState('02'); // '01' describe, '02' review
-  const [submitting, setSubmitting] = useState(false);
-  const [parsing, setParsing] = useState(false);
-  const [catalogItems, setCatalogItems] = useState([]);
-  const [matchedItemId, setMatchedItemId] = useState(null);
-  const [notification, setNotification] = useState(null);
-
-  // Pool simulation values based on parsed quantity
-  const unitPrice = 130;
-  const totalPrice = quantity * unitPrice;
-  const poolBase = 600;
-  const poolTotal = poolBase + Number(quantity || 0);
-  const poolThreshold = 1000;
-  const poolPct = Math.min(100, Math.round((poolTotal / poolThreshold) * 100));
-
-  // Load catalog items from backend to enable real match
-  useEffect(() => {
-    let isMounted = true;
-    apiClient('/catalog?pageSize=50')
-      .then(res => {
-        if (isMounted && res?.data && res.data.length > 0) {
-          setCatalogItems(res.data);
-          const found = res.data.find(i => 
-            i.name.toLowerCase().includes('flat') || 
-            i.name.toLowerCase().includes('steel')
-          );
-          if (found) setMatchedItemId(found.id);
-        }
-      })
-      .catch(() => {});
-    return () => { isMounted = false; };
+  const { data, error, loading, reload } = useApi(async () => {
+    const [rfqs, orders] = await Promise.all([
+      api.get('/rfq/mine', { pageSize: 100 }),
+      api.get('/orders/mine', { pageSize: 100 }),
+    ]);
+    const orderByRfq = {};
+    orders.data.forEach((o) => { if (o.myContribution) orderByRfq[o.myContribution.rfqId] = o; });
+    return { rfqs: rfqs.data, pools: await loadPoolsFor(rfqs.data), orderByRfq };
   }, []);
 
-  // Handle parsing when typing stops or on demand
-  const handleParse = async () => {
-    if (!rawText.trim()) return;
-    setParsing(true);
+  const counts = useMemo(() => {
+    const c = {};
+    TABS.forEach((t) => { c[t.key] = data ? data.rfqs.filter((r) => !t.match || t.match.includes(r.status)).length : 0; });
+    return c;
+  }, [data]);
+
+  const shown = data ? data.rfqs.filter((r) => { const t = TABS.find((x) => x.key === tab); return !t.match || t.match.includes(r.status); }) : [];
+
+  return (
+    <div className="buyer-page">
+      <PageHeader crumbs={['Manufacturer workspace', 'RFQs']} title="MY RFQs"
+        subtitle="Every request you've made, and how close each pool is to the bulk price."
+        actions={<button className="btn-primary" onClick={() => navigate('/buyer/rfqs/new')}><Plus size={16} /> New RFQ</button>} />
+
+      {flash && <Notice type="success" onClose={() => setFlash(null)}>{flash}</Notice>}
+
+      <div className="tabs" role="tablist">
+        {TABS.map((t) => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={`tab ${tab === t.key ? 'active' : ''}`} onClick={() => setTab(t.key)}>
+            {t.label}<span className="tab-count">{counts[t.key]}</span>
+          </button>
+        ))}
+      </div>
+
+      <ErrorNotice error={error} onRetry={reload} />
+      {loading && !data ? <Loading /> : data && (
+        shown.length === 0 ? (
+          <Empty title="Nothing here" action={tab === 'active' && <button className="btn-primary" onClick={() => navigate('/buyer/rfqs/new')}><Plus size={16} /> Request material</button>}>
+            {tab === 'active' ? 'You have no requests waiting in a pool.' : 'No RFQs with this status.'}
+          </Empty>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.875rem' }}>
+            {shown.map((r) => {
+              const pool = data.pools[r.poolId];
+              const order = data.orderByRfq[r.id];
+              const editable = ['PARSED', 'POOLING'].includes(r.status);
+              return (
+                <div key={r.id} className="list-card">
+                  <div className="row-between">
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <span className="rfq-ref">{shortRef('RFQ', r.id)}</span>
+                      <StatusBadge status={r.status} label={r.status === 'FULFILLED' ? 'Fulfilled' : undefined} />
+                    </div>
+                    <span className="muted small">{dateTime(r.createdAt)} · via {r.inputChannel.replace('APP_', 'app ').toLowerCase()}</span>
+                  </div>
+                  <div className="row-between">
+                    <h3 className="rfq-material" style={{ margin: 0 }}>{r.parsed.material}</h3>
+                    <span className="strong">{qty(r.parsed.quantity, r.parsed.unit)}</span>
+                  </div>
+                  <p className="muted" style={{ fontStyle: 'italic' }}>"{r.rawText}"</p>
+                  {r.parsed.notes && <p className="muted small">Notes: {r.parsed.notes}</p>}
+                  {pool && r.status === 'POOLING' && (
+                    <PoolBar total={pool.totalQuantity} threshold={pool.thresholdQuantity} unit={pool.unit} />
+                  )}
+                  <div className="row-between">
+                    <span className="muted small">
+                      {pool ? `${pool.supplierName} · ${kes(pool.bulkPricePerUnit)}/${unitLabel(pool.unit, 1)} bulk · ${pool.contributingManufacturerCount} buyer(s)` : ''}
+                    </span>
+                    <div className="page-actions">
+                      {editable && (
+                        <>
+                          <button className="btn-secondary btn-sm" onClick={() => setEditing(r)}><Pencil size={13} /> Edit</button>
+                          <button className="btn-danger btn-sm" onClick={() => setCancelling(r)}><Trash2 size={13} /> Cancel</button>
+                        </>
+                      )}
+                      {order && <Link className="btn-primary btn-sm" to={`/buyer/orders/${order.id}`}>View order →</Link>}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
+      )}
+
+      {editing && (
+        <EditRfqModal rfq={editing} onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setEditing(null);
+            setFlash(updated.status === 'LOCKED' ? 'Updated — your change filled the pool and it has locked!' : 'RFQ updated. The pool total has been adjusted.');
+            reload();
+          }} />
+      )}
+      {cancelling && (
+        <CancelRfqModal rfq={cancelling} onClose={() => setCancelling(null)}
+          onDone={() => { setCancelling(null); setFlash('RFQ cancelled and removed from the pool.'); reload(); }} />
+      )}
+    </div>
+  );
+}
+
+function EditRfqModal({ rfq, onClose, onSaved }) {
+  const [quantity, setQuantity] = useState(String(rfq.parsed.quantity || ''));
+  const [notes, setNotes] = useState(rfq.parsed.notes || '');
+  const [error, setError] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
     try {
-      const res = await apiClient('/rfq/parse', {
-        method: 'POST',
-        body: { rawText, inputChannel: 'APP_TEXT' }
-      });
-      if (res?.data?.parsed) {
-        const p = res.data.parsed;
-        if (p.material) setParsedMaterial(p.material);
-        if (p.quantity) setQuantity(p.quantity);
-        if (p.unit) setUnit(p.unit.toLowerCase());
-        if (p.matched_catalog_item_id) setMatchedItemId(p.matched_catalog_item_id);
-      }
-    } catch (e) {
-      // Local heuristic parser fallback if AI service is not reachable
-      const text = rawText.toLowerCase();
-      if (text.includes('flat bar')) setParsedMaterial('Mild steel flat bars');
-      else if (text.includes('sheet') || text.includes('mabati')) setParsedMaterial('Galvanised roofing sheets');
-      else if (text.includes('angle')) setParsedMaterial('Mild steel angle bars');
-      
-      const qtyMatch = rawText.match(/(\d+)\s*(kg|sheets|pieces|m)/i);
-      if (qtyMatch) {
-        setQuantity(parseInt(qtyMatch[1]));
-        setUnit(qtyMatch[2].toLowerCase());
-      }
-    } finally {
-      setParsing(false);
-      setActiveTab('02');
-    }
-  };
-
-  const handleSubmit = async () => {
-    setSubmitting(true);
-    try {
-      // Submit to backend
-      const payload = {
-        rawText,
-        inputChannel: 'APP_TEXT',
-        matchedCatalogItemId: matchedItemId || 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
-        quantity: Number(quantity),
-        unit: unit.toUpperCase(),
-        notes: `Deliver to ${deliveryLocation} by ${requiredBy}`
-      };
-
-      await apiClient('/rfq', {
-        method: 'POST',
-        body: payload
-      });
-
-      setNotification({
-        type: 'success',
-        message: 'RFQ successfully submitted! Matching pool updated.'
-      });
-
-      setTimeout(() => {
-        navigate('/buyer/overview');
-      }, 1500);
+      const res = await api.put(`/rfq/${rfq.id}`, { quantity: Number(quantity), notes });
+      onSaved(res.data);
     } catch (err) {
-      // Graceful fallback: simulated submission
-      setNotification({
-        type: 'success',
-        message: 'RFQ created and pooled with Nairobi Steel Supply!'
-      });
-      setTimeout(() => {
-        navigate('/buyer/overview');
-      }, 1500);
-    } finally {
-      setSubmitting(false);
+      setError(err);
+      setSaving(false);
     }
   };
 
   return (
-    <div className="buyer-page">
-      {/* Breadcrumb Navigation */}
-      <div className="page-header">
-        <Link to="/buyer/overview" className="back-link">
-          <ArrowLeft size={14} />
-          <span>PROCUREMENT OVERVIEW</span>
-          <span className="sep">/</span>
-          <span style={{ color: 'var(--text-main)', fontWeight: '600' }}>NEW RFQ</span>
-        </Link>
-        
-        <h1 className="page-title" style={{ marginTop: '0.5rem' }}>REQUEST MATERIAL</h1>
-        <p className="page-subtitle">Tell us what you need. We'll match your request to a supplier pool.</p>
+    <Modal title={`Edit ${rfq.parsed.material}`} subtitle={shortRef('RFQ', rfq.id)} onClose={onClose}>
+      <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {error && <Notice type="error">{error.message}</Notice>}
+        <Field label={`Quantity (${unitLabel(rfq.parsed.unit)})`} error={fieldErrors(error).quantity}>
+          <input type="number" min={1} required className="input-styled" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+        </Field>
+        <Field label="Notes">
+          <textarea rows={3} className="input-styled" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+        <button className="btn-primary" style={{ justifyContent: 'center' }} disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+      </form>
+    </Modal>
+  );
+}
+
+function CancelRfqModal({ rfq, onClose, onDone }) {
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const cancel = async () => {
+    setBusy(true);
+    try {
+      await api.del(`/rfq/${rfq.id}`);
+      onDone();
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title="Cancel this RFQ?" subtitle={shortRef('RFQ', rfq.id)} onClose={onClose} width={440}>
+      {error && <Notice type="error">{error.message}</Notice>}
+      <p className="muted">Your {qty(rfq.parsed.quantity, rfq.parsed.unit)} of {rfq.parsed.material} will be removed from the pool. This can't be undone.</p>
+      <div className="page-actions" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn-secondary" onClick={onClose}>Keep it</button>
+        <button className="btn-danger" onClick={cancel} disabled={busy}>{busy ? 'Cancelling…' : 'Yes, cancel RFQ'}</button>
       </div>
-
-      {notification && (
-        <div className="alert-banner" style={{ borderColor: 'var(--primary)' }}>
-          <Check size={18} color="var(--primary)" />
-          <span>{notification.message}</span>
-        </div>
-      )}
-
-      {/* Stepper / Tabs */}
-      <div className="describe-stepper-bar">
-        <div className="stepper-tab-left">
-          <button 
-            type="button"
-            className={`step-btn ${activeTab === '01' ? 'active' : 'completed'}`}
-            onClick={() => setActiveTab('01')}
-          >
-            01 / DESCRIBE
-          </button>
-          <div className="stepper-tab-divider" />
-          <button 
-            type="button"
-            className={`step-btn ${activeTab === '02' ? 'active' : ''}`}
-            onClick={() => setActiveTab('02')}
-          >
-            02 / REVIEW
-          </button>
-        </div>
-        <span className="stepper-help-text">Review your details before joining a pool.</span>
-      </div>
-
-      {/* Main 2-Column Content */}
-      <div className="two-col-layout">
-        {/* Left Column: Input Prompt & Matching Pool Card */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-          <div className="prompt-card">
-            <label className="input-title-label">What material do you need?</label>
-            <div className="textarea-wrapper">
-              <textarea
-                className="prompt-textarea"
-                value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
-                maxLength={500}
-                placeholder="e.g. I need 200 kg of mild steel flat bars, 40 x 6 mm, 6 m lengths. Deliver to Industrial Area, Nairobi by 14 October."
-              />
-              <span className="char-counter">{rawText.length} / 500</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span className="input-subhint">Include material, dimensions, quantity and delivery area.</span>
-              <button 
-                type="button" 
-                className="btn-text-action" 
-                onClick={handleParse} 
-                disabled={parsing}
-              >
-                <Sparkles size={14} color="var(--primary)" />
-                {parsing ? 'Parsing...' : 'Re-parse text'}
-              </button>
-            </div>
-          </div>
-
-          {/* Matching Pool Found Box */}
-          <div className="matching-pool-box">
-            <div className="matching-pool-header">
-              <div className="matching-pool-title">
-                <Layers size={16} color="var(--primary)" />
-                <span>Matching pool found</span>
-              </div>
-              <span className="matching-pool-supplier">Nairobi Steel Supply · closes 10 Oct</span>
-            </div>
-
-            <div className="matching-pool-price-row">
-              <div className="matching-pool-price">
-                KES {totalPrice.toLocaleString()}
-              </div>
-              <span className="matching-unit-price">{unitPrice} / {unit}</span>
-            </div>
-
-            <div className="pool-bar-container">
-              <div className="pool-bar-label">
-                <span>{poolTotal.toLocaleString()} / {poolThreshold.toLocaleString()} {unit} after your request</span>
-                <span className="pool-pct">{poolPct}%</span>
-              </div>
-              <div className="pool-bar">
-                <div className="pool-bar-fill" style={{ width: `${poolPct}%` }} />
-              </div>
-            </div>
-
-            <p className="pool-lock-hint">
-              Your {quantity} {unit} takes this pool to {poolTotal.toLocaleString()} / {poolThreshold.toLocaleString()} {unit}. Bulk rate locks at {poolThreshold.toLocaleString()} {unit}. Delivery quoted later.
-            </p>
-          </div>
-        </div>
-
-        {/* Right Column: Parsed Request Card */}
-        <div className="parsed-card">
-          <div className="parsed-card-header">
-            <span className="parsed-card-title">PARSED REQUEST</span>
-            <span className="badge-reviewed">REVIEWED</span>
-          </div>
-
-          <div className="parsed-fields-list">
-            <div className="parsed-field-item">
-              <span className="parsed-field-label">Material</span>
-              <span className="parsed-field-value">{parsedMaterial}</span>
-            </div>
-
-            <div className="parsed-field-item">
-              <span className="parsed-field-label">Size</span>
-              <span className="parsed-field-value">{parsedSize}</span>
-            </div>
-
-            <div className="qty-unit-row">
-              <div className="field-group">
-                <label>Quantity</label>
-                <input
-                  type="number"
-                  className="input-styled"
-                  value={quantity}
-                  onChange={(e) => setQuantity(Number(e.target.value))}
-                />
-              </div>
-
-              <div className="field-group">
-                <label>Unit</label>
-                <select
-                  className="input-styled"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                >
-                  <option value="kg">kg</option>
-                  <option value="sheets">sheets</option>
-                  <option value="pieces">pieces</option>
-                  <option value="m">m</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="parsed-field-item">
-              <span className="parsed-field-label">Deliver to</span>
-              <span className="parsed-field-value">{deliveryLocation}</span>
-            </div>
-
-            <div className="parsed-field-item">
-              <span className="parsed-field-label">Required by</span>
-              <span className="parsed-field-value">{requiredBy}</span>
-            </div>
-          </div>
-
-          <div style={{ marginTop: 'auto', paddingTop: '0.5rem' }}>
-            <button 
-              type="button" 
-              className="edit-details-link"
-              onClick={() => {
-                const newLoc = prompt("Enter delivery location:", deliveryLocation);
-                if (newLoc) setDeliveryLocation(newLoc);
-              }}
-            >
-              Edit details →
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Sticky Action Bar */}
-      <div className="rfq-bottom-bar">
-        <p className="bottom-bar-hint">
-          No payment now. You'll pay only when the pool reaches its threshold and your order is locked.
-        </p>
-
-        <div className="bottom-bar-actions">
-          <button 
-            type="button" 
-            className="btn-secondary"
-            onClick={() => {
-              alert("Draft saved successfully!");
-            }}
-          >
-            <FileDown size={16} /> Save as draft
-          </button>
-
-          <button 
-            type="button" 
-            className="btn-primary"
-            onClick={handleSubmit}
-            disabled={submitting}
-          >
-            {submitting ? 'Submitting...' : 'Submit RFQ →'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

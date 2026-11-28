@@ -281,3 +281,19 @@
   padding: 2rem;
   overflow-y: auto;
 }
+
+/* --- Mobile navigation --- */
+.icon-btn.menu-btn { display: none; }
+.sidebar-backdrop { display: none; }
+@media (max-width: 860px) {
+  .icon-btn.menu-btn { display: inline-flex; margin-right: 0.5rem; }
+  .sidebar {
+    position: fixed; top: 0; bottom: 0; left: 0; z-index: 900; transform: translateX(-100%);
+    transition: transform 0.2s ease; background: var(--bg-surface);
+  }
+  .sidebar.open { transform: translateX(0); }
+  .sidebar-backdrop.open { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 899; }
+  .topnav-location-time, .topnav-company-text { display: none; }
+  .page-content { padding: 1.25rem 1rem !important; }
+}
+.rfq-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(350px, 100%), 1fr)) !important; }

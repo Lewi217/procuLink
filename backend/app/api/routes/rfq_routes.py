@@ -1,109 +1,57 @@
-import math
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_db, get_current_user, require_manufacturer
+from app.api.deps import get_db_dep as get_db, get_current_user, require_manufacturer
 from app.models.user import User
 from app.schemas.rfq import RFQParseRequest, RFQParseResponse, RFQCreate, RFQUpdate, RFQRead
 from app.services import rfq_service
-from app.utils.exceptions import create_success_response
-
-
-def _paginated(data, total, page, page_size):
-    return create_success_response(
-        data=data,
-        meta={
-            "page": page, "pageSize": page_size,
-            "totalItems": total,
-            "totalPages": math.ceil(total / page_size) if page_size else 1,
-        }
-    )
+from app.utils.responses import ok, paginated
 
 router = APIRouter(prefix="/rfq", tags=["RFQ"])
 
 
-@router.post("/parse", response_model=None, status_code=status.HTTP_200_OK)
-async def parse_rfq(
-    body: RFQParseRequest,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_manufacturer),
-):
-    """
-    Parse free-text / voice-transcribed material request using Azure OpenAI (GPT-4.1).
-    Returns a structured draft for the manufacturer to review — no RFQ is created yet.
-    Supports Swahili and English input.
-    """
+@router.post("/parse")
+async def parse_rfq(body: RFQParseRequest, db: AsyncSession = Depends(get_db), _: User = Depends(require_manufacturer)):
+    """Parse free text (English/Swahili) into a draft RFQ. Nothing is saved. 422 PARSE_FAILED → pick manually."""
     result = await rfq_service.parse_rfq(db, body.raw_text)
-    return create_success_response(data=result)
+    return ok(RFQParseResponse.model_validate(result))
 
 
-@router.post("", response_model=None, status_code=status.HTTP_201_CREATED)
-async def submit_rfq(
-    body: RFQCreate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_manufacturer),
-):
-    """
-    Submit a confirmed RFQ. Automatically joins or creates a Pool for the matched catalog item.
-    Auto-locks the pool if the bulk threshold quantity is reached.
-    Supports idempotent submission via clientGeneratedId.
-    """
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def submit_rfq(body: RFQCreate, db: AsyncSession = Depends(get_db), current_user: User = Depends(require_manufacturer)):
+    """Submit a confirmed RFQ; joins (or opens) the pool for the item and auto-locks it at threshold."""
     rfq = await rfq_service.submit_rfq(db, current_user, body)
-    return create_success_response(data=RFQRead.model_validate(rfq))
+    return ok(RFQRead.from_model(rfq))
 
 
-@router.get("/mine", response_model=None, status_code=status.HTTP_200_OK)
+@router.get("/mine")
 async def list_my_rfqs(
-    status: Optional[str] = Query(None, description="Filter by status: PARSED, POOLING, LOCKED, CANCELLED, FULFILLED"),
+    status: Optional[str] = Query(None, description="PARSED, POOLING, LOCKED, CANCELLED, FULFILLED (comma-separated)"),
     page: int = Query(1, ge=1),
-    page_size: int = Query(20, ge=1, le=100),
+    page_size: int = Query(20, ge=1, le=100, alias="pageSize"),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_manufacturer),
 ):
-    """List the current manufacturer's RFQs with optional status filter."""
     rfqs, total = await rfq_service.list_mine(db, current_user, status, page, page_size)
-    return _paginated(
-        data=[RFQRead.model_validate(r) for r in rfqs],
-        total=total, page=page, page_size=page_size,
-    )
+    return paginated([RFQRead.from_model(r) for r in rfqs], total, page, page_size)
 
 
-@router.get("/{rfq_id}", response_model=None, status_code=status.HTTP_200_OK)
-async def get_rfq(
-    rfq_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Get a single RFQ by ID. Manufacturer sees own RFQs only; Admin can see all."""
-    rfq = await rfq_service.get_rfq(db, rfq_id, current_user)
-    return create_success_response(data=RFQRead.model_validate(rfq))
+@router.get("/{rfq_id}")
+async def get_rfq(rfq_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return ok(RFQRead.from_model(await rfq_service.get_rfq(db, rfq_id, current_user)))
 
 
-@router.put("/{rfq_id}", response_model=None, status_code=status.HTTP_200_OK)
-async def update_rfq(
-    rfq_id: str,
-    body: RFQUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_manufacturer),
-):
-    """
-    Update an RFQ. Only allowed while status is PARSED or POOLING (before pool locks).
-    Returns 409 POOL_ALREADY_LOCKED if the pool has been locked.
-    """
-    rfq = await rfq_service.update_rfq(db, rfq_id, current_user, body)
-    return create_success_response(data=RFQRead.model_validate(rfq))
+@router.put("/{rfq_id}")
+async def update_rfq(rfq_id: str, body: RFQUpdate, db: AsyncSession = Depends(get_db),
+                     current_user: User = Depends(require_manufacturer)):
+    """Only while PARSED or POOLING. 409 POOL_ALREADY_LOCKED afterwards."""
+    return ok(RFQRead.from_model(await rfq_service.update_rfq(db, rfq_id, current_user, body)))
 
 
 @router.delete("/{rfq_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def cancel_rfq(
-    rfq_id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(require_manufacturer),
-):
-    """
-    Cancel an RFQ. Returns 409 if the pool is already locked.
-    Automatically decrements the pool's total quantity.
-    """
+async def cancel_rfq(rfq_id: str, db: AsyncSession = Depends(get_db), current_user: User = Depends(require_manufacturer)):
+    """Cancel; removes the quantity from the pool. 409 once the pool has locked."""
     await rfq_service.cancel_rfq(db, rfq_id, current_user)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

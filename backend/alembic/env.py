@@ -13,11 +13,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from app.core.config import settings
-from app.db.base import Base, _build_async_url
+from app.db.base import Base, _build_async_url, ssl_connect_arg
 from app.models.user import User  # noqa: F401
 from app.models.catalog import CatalogItem  # noqa: F401
 from app.models.pool import Pool  # noqa: F401
 from app.models.rfq import RFQ  # noqa: F401
+from app.models.order import Order, OrderContribution  # noqa: F401
+from app.models.trust_score import TrustScore  # noqa: F401
+from app.models.auth_token import RevokedToken, PasswordResetOTP  # noqa: F401
 
 
 # this is the Alembic Config object, which provides
@@ -81,7 +84,7 @@ async def run_async_migrations() -> None:
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
-        connect_args={"ssl": "require"},
+        connect_args={"ssl": ssl_connect_arg(settings.DATABASE_URL)},
     )
 
     async with connectable.connect() as connection:

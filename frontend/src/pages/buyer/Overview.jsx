@@ -1,251 +1,143 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Plus, AlertCircle } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { api } from '../../api/client';
+import { useApi } from '../../hooks/useApi';
+import { useAuth } from '../../contexts/AuthContext';
+import { PageHeader, StatCard, PoolBar, StatusBadge, Loading, ErrorNotice, Empty, TrustScore } from '../../components/common';
+import { kes, qty, shortRef, date, num } from '../../lib/format';
 import './Buyer.css';
 
-const DEFAULT_ACTIVE_RFQS = [
-  {
-    id: 'RFQ-1048',
-    parsed_material: 'Mild steel flat bars',
-    parsed_quantity: 200,
-    parsed_unit: 'kg',
-    unit_price: 'KES 130/kg',
-    pooled_quantity: 800,
-    threshold_quantity: 1000,
-    buyers_count: 8,
-    closes_date: '10 Oct',
-    status: 'POOLING'
-  },
-  {
-    id: 'RFQ-1046',
-    parsed_material: 'Galvanised roofing sheets',
-    parsed_quantity: 20,
-    parsed_unit: 'sheets',
-    unit_price: 'KES 1,850/sheet',
-    pooled_quantity: 60,
-    threshold_quantity: 100,
-    buyers_count: 4,
-    closes_date: '11 Oct',
-    status: 'POOLING'
-  }
-];
+const OPEN_ORDER = ['AWAITING_PAYMENT', 'PAID', 'FULFILLED'];
 
-const DEFAULT_ORDERS = [
-  {
-    id: 'KE-0821',
-    material: 'Angle bars',
-    quantity: '100 kg',
-    total: 'KES 15,300',
-    status: 'LOCKED',
-    dueText: 'today, 16:00'
-  },
-  {
-    id: 'KE-0818',
-    material: 'Steel plates',
-    quantity: '50 kg',
-    total: 'KES 8,300',
-    status: 'FULFILLED'
-  }
-];
+export async function loadPoolsFor(rfqs) {
+  const ids = [...new Set(rfqs.map((r) => r.poolId).filter(Boolean))];
+  const pools = await Promise.all(ids.map((id) => api.get(`/pools/${id}`).then((r) => r.data).catch(() => null)));
+  return Object.fromEntries(pools.filter(Boolean).map((p) => [p.id, p]));
+}
 
 export default function BuyerOverview() {
   const navigate = useNavigate();
-  const [rfqs, setRfqs] = useState(DEFAULT_ACTIVE_RFQS);
-  const [orders, setOrders] = useState(DEFAULT_ORDERS);
-  const [loading, setLoading] = useState(false);
+  const { user } = useAuth();
+  const { data, error, loading, reload } = useApi(async () => {
+    const [rfqs, orders, trust] = await Promise.all([
+      api.get('/rfq/mine', { status: 'PARSED,POOLING', pageSize: 50 }),
+      api.get('/orders/mine', { pageSize: 50 }),
+      api.get(`/trust-score/${user.id}`).catch(() => null),
+    ]);
+    return { rfqs: rfqs.data, orders: orders.data, pools: await loadPoolsFor(rfqs.data), trust: trust?.data };
+  }, [user.id]);
 
-  useEffect(() => {
-    let isMounted = true;
-    const load = async () => {
-      try {
-        const res = await apiClient('/rfq/mine?page=1&page_size=20');
-        if (isMounted && res?.data && res.data.length > 0) {
-          // Map real RFQs and merge with defaults if needed
-          const mapped = res.data.map(r => ({
-            id: r.id ? `RFQ-${String(r.id).slice(0, 4).toUpperCase()}` : 'RFQ-NEW',
-            parsed_material: r.parsed_material || r.raw_text,
-            parsed_quantity: r.parsed_quantity || 100,
-            parsed_unit: r.parsed_unit || 'kg',
-            unit_price: 'KES 130/kg',
-            pooled_quantity: r.status === 'LOCKED' ? 1000 : 800,
-            threshold_quantity: 1000,
-            buyers_count: 6,
-            closes_date: '15 Oct',
-            status: r.status || 'POOLING'
-          }));
-          setRfqs(mapped);
-        }
-      } catch (e) {
-        // Fall back seamlessly to mockup demo data
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    };
-    load();
-    return () => { isMounted = false; };
-  }, []);
+  if (loading && !data) return <div className="buyer-page"><Loading /></div>;
+  if (error && !data) return <div className="buyer-page"><ErrorNotice error={error} onRetry={reload} /></div>;
 
-  const lockedOrder = orders.find(o => o.status === 'LOCKED');
+  const { rfqs, orders, pools, trust } = data;
+  const openOrders = orders.filter((o) => OPEN_ORDER.includes(o.status));
+  const toPay = orders.filter((o) => o.status === 'AWAITING_PAYMENT' && o.myContribution?.paymentStatus === 'PENDING');
+  const saved = orders
+    .filter((o) => o.status !== 'CANCELLED' && o.item && o.myContribution)
+    .reduce((sum, o) => sum + (o.item.retailPricePerUnit - o.item.bulkPricePerUnit) * o.myContribution.quantity, 0);
 
   return (
     <div className="buyer-page">
-      {/* Date & Location */}
-      <div className="page-header">
-        <div className="breadcrumb">
-          <span>09 OCT 2026</span>
-          <span className="sep">/</span>
-          <span>NAIROBI, KE</span>
-        </div>
-        <div className="page-title-row">
-          <h1 className="page-title">YOUR PROCUREMENT</h1>
-          <button className="btn-primary" onClick={() => navigate('/buyer/rfqs')}>
-            <Plus size={16} /> New RFQ
-          </button>
-        </div>
-        <p className="page-subtitle">Buy together. Reach bulk prices faster.</p>
-      </div>
+      <PageHeader
+        crumbs={[date(new Date().toISOString()), user.county || 'Kenya']}
+        title="YOUR PROCUREMENT"
+        subtitle="Buy together. Reach bulk prices faster."
+        actions={<button className="btn-primary" onClick={() => navigate('/buyer/rfqs/new')}><Plus size={16} /> New RFQ</button>}
+      />
 
-      {/* Stats Row */}
       <div className="stats-row">
-        <div className="stat-card">
-          <span className="stat-label">Active RFQs</span>
-          <div className="stat-value-row">
-            <span className="stat-value">02</span>
-            <span className="stat-sub">POOLING</span>
-          </div>
-        </div>
-
-        <div className="stat-card">
-          <span className="stat-label">Open orders</span>
-          <div className="stat-value-row">
-            <span className="stat-value">02</span>
-            <span className="stat-sub">IN PROGRESS</span>
-          </div>
-        </div>
-
-        <div className="stat-card stat-card--accent">
-          <span className="stat-label">KES saved¹</span>
-          <div className="stat-value-row">
-            <span className="stat-value accent">8,500</span>
-            <span className="stat-sub">THIS MONTH</span>
-          </div>
-        </div>
+        <StatCard label="Active RFQs" value={String(rfqs.length).padStart(2, '0')} sub="POOLING" />
+        <StatCard label="Open orders" value={String(openOrders.length).padStart(2, '0')} sub="IN PROGRESS" />
+        <StatCard label="KES saved¹" value={num(Math.round(saved))} sub="VS RETAIL" accent />
       </div>
 
-      {/* Alert Banner */}
-      {lockedOrder && (
-        <div className="alert-banner">
+      {toPay.map((o) => (
+        <div className="alert-banner" key={o.id}>
           <div className="alert-banner-left">
-            <div className="alert-icon-circle">
-              <AlertCircle size={18} />
-            </div>
+            <div className="alert-icon-circle"><AlertCircle size={18} /></div>
             <div>
-              <div className="alert-title">Order locked. Payment needed.</div>
-              <div className="alert-subtext">{lockedOrder.id} · {lockedOrder.total} due {lockedOrder.dueText}</div>
+              <div className="alert-title">Pool locked. Your bulk price is secured.</div>
+              <div className="alert-subtext">{shortRef('ORD', o.id)} · {o.item?.name} · {kes(o.myContribution.amountDue)} due</div>
             </div>
           </div>
-          <button 
-            className="alert-btn"
-            onClick={() => navigate(`/buyer/orders?order=${lockedOrder.id}`)}
-          >
-            View order &amp; pay →
-          </button>
+          <button className="alert-btn" onClick={() => navigate(`/buyer/orders/${o.id}`)}>View order →</button>
         </div>
-      )}
+      ))}
 
-      {/* Active RFQs Section */}
       <div className="section-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <h2 className="section-title">ACTIVE RFQs</h2>
-        </div>
+        <h2 className="section-title">ACTIVE RFQs</h2>
         <span className="section-count">{String(rfqs.length).padStart(2, '0')} REQUESTS</span>
       </div>
 
-      <div className="rfq-cards-grid">
-        {rfqs.map(rfq => {
-          const pooled = rfq.pooled_quantity || 800;
-          const threshold = rfq.threshold_quantity || 1000;
-          const pct = Math.min(100, Math.round((pooled / threshold) * 100));
-          const remaining = Math.max(0, threshold - pooled);
-
-          return (
-            <div key={rfq.id} className="rfq-card">
-              <div className="rfq-card-header">
-                <span className="rfq-ref">{rfq.id}</span>
-                <span className="badge badge-pooling">POOLING</span>
-              </div>
-
-              <h3 className="rfq-material">{rfq.parsed_material}</h3>
-              <p className="rfq-meta">
-                Your request: {rfq.parsed_quantity} {rfq.parsed_unit} · {rfq.unit_price}
-              </p>
-
-              <div className="pool-bar-container">
-                <div className="pool-bar-label">
-                  <span>{pooled.toLocaleString()} / {threshold.toLocaleString()} {rfq.parsed_unit} pooled</span>
-                  <span className="pool-pct">{pct}%</span>
+      {rfqs.length === 0 ? (
+        <Empty title="No active requests" action={<button className="btn-primary" onClick={() => navigate('/buyer/rfqs/new')}><Plus size={16} /> Request material</button>}>
+          Describe what you need and we'll pool it with other manufacturers to reach the bulk price.
+        </Empty>
+      ) : (
+        <div className="rfq-cards-grid">
+          {rfqs.map((r) => {
+            const pool = pools[r.poolId];
+            const remaining = pool ? Math.max(0, pool.thresholdQuantity - pool.totalQuantity) : null;
+            return (
+              <div key={r.id} className="rfq-card list-card clickable" onClick={() => navigate('/buyer/rfqs')}>
+                <div className="rfq-card-header">
+                  <span className="rfq-ref">{shortRef('RFQ', r.id)}</span>
+                  <StatusBadge status={r.status} />
                 </div>
-                <div className="pool-bar">
-                  <div className="pool-bar-fill" style={{ width: `${pct}%` }} />
-                </div>
+                <h3 className="rfq-material">{r.parsed.material}</h3>
+                <p className="rfq-meta">
+                  Your request: {qty(r.parsed.quantity, r.parsed.unit)}
+                  {pool?.bulkPricePerUnit ? ` · ${kes(pool.bulkPricePerUnit)}/${r.parsed.unit.toLowerCase()} bulk` : ''}
+                </p>
+                {pool && <PoolBar total={pool.totalQuantity} threshold={pool.thresholdQuantity} unit={pool.unit} />}
+                {pool && (
+                  <p className="rfq-hint">
+                    {qty(remaining, pool.unit)} to bulk price · {pool.contributingManufacturerCount} buyer{pool.contributingManufacturerCount === 1 ? '' : 's'} · {pool.supplierName}
+                  </p>
+                )}
               </div>
+            );
+          })}
+        </div>
+      )}
 
-              <p className="rfq-hint">
-                {remaining} {rfq.parsed_unit} to bulk price · {rfq.buyers_count || 8} buyers · closes {rfq.closes_date || '10 Oct'}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Order Register Section */}
       <div className="section-header" style={{ marginTop: '1.75rem' }}>
         <h2 className="section-title">ORDER REGISTER</h2>
         <Link to="/buyer/orders" className="view-all">View all →</Link>
       </div>
 
-      <div className="table-wrapper">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>ORDER ID</th>
-              <th>MATERIAL</th>
-              <th>QUANTITY</th>
-              <th>TOTAL</th>
-              <th>STATUS</th>
-              <th>ACTION</th>
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map(order => (
-              <tr key={order.id}>
-                <td className="mono">{order.id}</td>
-                <td style={{ fontWeight: '500' }}>{order.material}</td>
-                <td>{order.quantity}</td>
-                <td style={{ fontWeight: '600' }}>{order.total}</td>
-                <td>
-                  <span className={`badge ${order.status === 'LOCKED' ? 'badge-locked' : 'badge-fulfilled'}`}>
-                    {order.status}
-                  </span>
-                </td>
-                <td>
-                  <Link 
-                    to={`/buyer/orders?order=${order.id}`} 
-                    className={order.status === 'LOCKED' ? 'action-link-primary' : 'action-link'}
-                  >
-                    {order.status === 'LOCKED' ? 'Pay now →' : 'Track order →'}
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {orders.length === 0 ? (
+        <Empty title="No orders yet">When a pool you're in reaches its threshold, it locks and becomes an order here.</Empty>
+      ) : (
+        <div className="table-wrapper">
+          <table className="data-table">
+            <thead>
+              <tr><th>ORDER</th><th>MATERIAL</th><th>YOUR QTY</th><th>YOUR TOTAL</th><th>STATUS</th><th /></tr>
+            </thead>
+            <tbody>
+              {orders.slice(0, 5).map((o) => (
+                <tr key={o.id}>
+                  <td className="mono">{shortRef('ORD', o.id)}</td>
+                  <td style={{ fontWeight: 500 }}>{o.item?.name}</td>
+                  <td>{o.myContribution ? qty(o.myContribution.quantity, o.item?.unit) : '—'}</td>
+                  <td style={{ fontWeight: 600 }}>{kes(o.myContribution?.amountDue)}</td>
+                  <td><StatusBadge status={o.status} /></td>
+                  <td><Link to={`/buyer/orders/${o.id}`} className="action-link">Track →</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className="list-card" style={{ maxWidth: 420 }}>
+        <TrustScore score={trust} />
+        <span className="muted small">Confirm deliveries promptly to keep your score high — suppliers see it.</span>
       </div>
 
-      <p className="footnote">
-        ¹ Saved vs. individual rates on delivered orders this month.
-      </p>
+      <p className="footnote">¹ Retail minus bulk price on your share of every order that wasn't cancelled.</p>
     </div>
   );
 }

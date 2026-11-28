@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useId } from 'react';
 import './Input.css';
 
-const Input = React.forwardRef(({ label, error, className = '', ...props }, ref) => {
+const Input = React.forwardRef(({ label, error, className = '', id, ...props }, ref) => {
+  const autoId = useId();
+  const inputId = id || autoId;
   return (
     <div className={`input-group ${className}`}>
-      {label && <label className="input-label">{label}</label>}
-      <input ref={ref} className={`input-field ${error ? 'input-error' : ''}`} {...props} />
+      {label && <label className="input-label" htmlFor={inputId}>{label}</label>}
+      <input ref={ref} id={inputId} className={`input-field ${error ? 'input-error' : ''}`} aria-invalid={!!error} {...props} />
       {error && <span className="input-error-msg">{error}</span>}
     </div>
   );

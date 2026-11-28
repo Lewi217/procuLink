@@ -1,19 +1,29 @@
 import uuid
+from typing import Optional
+
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+
 from app.models.user import User
 
 
 async def get_by_email(db: AsyncSession, email: str) -> User | None:
-    stmt = select(User).where(User.email == email)
-    result = await db.execute(stmt)
-    return result.scalars().first()
+    return (await db.execute(select(User).where(func.lower(User.email) == email.lower()))).scalars().first()
+
+
+async def get_by_phone(db: AsyncSession, phone: str) -> User | None:
+    return (await db.execute(select(User).where(User.phone_number == phone))).scalars().first()
 
 
 async def get_by_id(db: AsyncSession, user_id: uuid.UUID | str) -> User | None:
-    stmt = select(User).where(User.id == user_id)
-    result = await db.execute(stmt)
-    return result.scalars().first()
+    return (await db.execute(select(User).where(User.id == user_id))).scalars().first()
+
+
+async def get_many(db: AsyncSession, ids: set) -> dict:
+    if not ids:
+        return {}
+    rows = (await db.execute(select(User).where(User.id.in_(ids)))).scalars().all()
+    return {u.id: u for u in rows}
 
 
 async def create(db: AsyncSession, user_data: dict) -> User:
@@ -26,38 +36,37 @@ async def create(db: AsyncSession, user_data: dict) -> User:
 
 async def get_users_list(
     db: AsyncSession,
-    role: str | None = None,
-    status: str | None = None,
+    role: Optional[str] = None,
+    status: Optional[str] = None,
+    county: Optional[str] = None,
+    search: Optional[str] = None,
     page: int = 1,
-    page_size: int = 20
+    page_size: int = 20,
 ) -> tuple[list[User], int]:
     stmt = select(User)
-    
     if role:
-        stmt = stmt.where(User.role == role)
+        stmt = stmt.where(User.role == role.upper())
     if status:
-        is_active = status.upper() == "ACTIVE"
-        stmt = stmt.where(User.is_active == is_active)
-        
-    # Get total count
-    from sqlalchemy import func
-    count_stmt = select(func.count()).select_from(stmt.subquery())
-    total_result = await db.execute(count_stmt)
-    total_items = total_result.scalar() or 0
-    
-    # Get paginated data
+        stmt = stmt.where(User.is_active == (status.upper() == "ACTIVE"))
+    if county:
+        stmt = stmt.where(func.lower(User.county) == county.lower())
+    if search:
+        like = f"%{search}%"
+        stmt = stmt.where(
+            User.full_name.ilike(like) | User.business_name.ilike(like)
+            | User.phone_number.ilike(like) | User.email.ilike(like)
+        )
+
+    total = (await db.execute(select(func.count()).select_from(stmt.subquery()))).scalar() or 0
     stmt = stmt.order_by(User.created_at.desc()).offset((page - 1) * page_size).limit(page_size)
-    result = await db.execute(stmt)
-    users = result.scalars().all()
-    
-    return list(users), total_items
+    return list((await db.execute(stmt)).scalars().all()), total
 
 
 async def update_status(db: AsyncSession, user_id: uuid.UUID | str, status: str) -> User | None:
     user = await get_by_id(db, user_id)
     if not user:
         return None
-    user.is_active = (status.upper() == "ACTIVE")
+    user.is_active = status.upper() == "ACTIVE"
     await db.flush()
     await db.refresh(user)
     return user

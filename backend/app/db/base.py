@@ -25,13 +25,24 @@ def _build_async_url(database_url: str) -> str:
     return urlunparse(parsed._replace(query=clean_query))
 
 
+def ssl_connect_arg(database_url: str) -> str | bool:
+    """Decide asyncpg's `ssl` argument. Remote DBs (Neon, Render) need SSL; a local dev DB usually has none."""
+    mode = settings.DATABASE_SSL.lower()
+    if mode == "require":
+        return "require"
+    if mode == "disable":
+        return False
+    host = urlparse(database_url).hostname or ""
+    return False if host in ("localhost", "127.0.0.1", "db", "postgres") else "require"
+
+
 engine = create_async_engine(
     _build_async_url(settings.DATABASE_URL),
     echo=False,
     connect_args={
         # Pass ssl as a string so asyncpg uses SCRAM-SHA-256
         # (not SCRAM-SHA-256-PLUS) — compatible with Neon's PgBouncer pooler
-        "ssl": "require",
+        "ssl": ssl_connect_arg(settings.DATABASE_URL),
         "server_settings": {"application_name": "proculink"},
         "statement_cache_size": 0,
     },

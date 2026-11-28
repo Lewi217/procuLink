@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import Sidebar from './Sidebar';
@@ -7,20 +7,12 @@ import './Layout.css';
 
 const DashboardLayout = () => {
   const { user } = useAuth();
-  
-  // Safe default user if user is null during testing/preview
-  const effectiveUser = user || {
-    role: 'MANUFACTURER',
-    company_name: 'Kamau Fabricators',
-    full_name: 'Kamau Mwangi',
-    email: 'kamau@fabricators.co.ke'
-  };
-
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <div className="layout-container">
-      <TopNav userContext={effectiveUser} />
+      <TopNav onMenu={() => setMenuOpen(true)} />
       <div className="layout-main-row">
-        <Sidebar role={effectiveUser.role} />
+        <Sidebar role={user?.role} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
         <main className="page-content">
           <Outlet />
         </main>

@@ -1,19 +1,14 @@
-from typing import List, Generic, TypeVar, Optional
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-T = TypeVar("T")
+from app.utils.responses import CamelModel
 
-class PaginationMeta(BaseModel):
-    page: int
-    pageSize: int
-    totalItems: int
-    totalPages: int
 
-class PaginatedResponse(BaseModel, Generic[T]):
-    success: bool = True
-    data: List[T]
-    meta: PaginationMeta
-    error: Optional[dict] = None
-
-class UserStatusUpdate(BaseModel):
+class UserStatusUpdate(CamelModel):
     status: str = Field(..., pattern="^(ACTIVE|SUSPENDED)$")
+
+
+class DashboardStats(CamelModel):
+    total_users: int
+    active_pools: int
+    orders_this_month: int
+    gmv_this_month: float

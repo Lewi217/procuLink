@@ -1,133 +1,117 @@
-import React, { useState } from 'react';
-import { Check, Save } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Save } from 'lucide-react';
+import { api } from '../../api/client';
+import { useAuth } from '../../contexts/AuthContext';
+import { PageHeader, Field, Notice, TrustScore, fieldErrors } from '../../components/common';
+import { BUSINESS_TYPES, COUNTIES, date } from '../../lib/format';
 import './Buyer.css';
 
-export default function BuyerAccount() {
-
-  const [companyName, setCompanyName] = useState('Kamau Fabricators');
-  const [contactName, setContactName] = useState('Kamau Mwangi');
-  const [email, setEmail] = useState('kamau@fabricators.co.ke');
-  const [phone, setPhone] = useState('+254 712 345 678');
-  const [deliveryAddress, setDeliveryAddress] = useState('Workshop 14, Commercial St, Industrial Area, Nairobi');
-  const [regNo, setRegNo] = useState('BN-7821903');
+/** Shared profile form for manufacturers and suppliers (PUT /users/me). */
+export function ProfileForm({ showBusinessType }) {
+  const { user, profile, updateMe } = useAuth();
+  const [form, setForm] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [trust, setTrust] = useState(null);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    setForm({
+      fullName: user.fullName || '', businessName: user.businessName || '', phoneNumber: user.phoneNumber || '',
+      email: user.email || '', county: user.county || 'Nairobi', businessType: profile?.businessType || 'OTHER',
+    });
+    api.get(`/trust-score/${user.id}`).then((r) => setTrust(r.data)).catch(() => {});
+  }, [user, profile]);
+
+  if (!form) return null;
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const errs = fieldErrors(error);
+
+  const save = async (e) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const body = { ...form, email: form.email || null };
+      if (!showBusinessType) delete body.businessType;
+      await updateMe(body);
+      setSaved(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
   };
 
+  const verified = user.role === 'SUPPLIER' ? profile?.verified : user.isVerified;
+
+  return (
+    <>
+      {saved && <Notice type="success" onClose={() => setSaved(false)}>Profile updated.</Notice>}
+      {error && <Notice type="error">{error.message}</Notice>}
+      <div className="two-col-layout">
+        <form onSubmit={save} className="parsed-card">
+          <div className="parsed-card-header">
+            <span className="parsed-card-title">BUSINESS PROFILE</span>
+            <span className={`badge ${verified ? 'badge-fulfilled' : 'badge-default'}`}>{verified ? 'VERIFIED' : 'UNVERIFIED'}</span>
+          </div>
+          <div className="form-grid-2">
+            <Field label="Business name" error={errs.businessName}>
+              <input className="input-styled" value={form.businessName} onChange={set('businessName')} />
+            </Field>
+            <Field label="Contact person" error={errs.fullName}>
+              <input className="input-styled" required value={form.fullName} onChange={set('fullName')} />
+            </Field>
+            <Field label="Phone (login & M-Pesa)" error={errs.phoneNumber}>
+              <input className="input-styled" required value={form.phoneNumber} onChange={set('phoneNumber')} />
+            </Field>
+            <Field label="Email" error={errs.email}>
+              <input className="input-styled" type="email" value={form.email} onChange={set('email')} />
+            </Field>
+            <Field label="County" error={errs.county}>
+              <select className="input-styled" value={form.county} onChange={set('county')}>
+                {COUNTIES.map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </Field>
+            {showBusinessType && (
+              <Field label="Type of business" error={errs.businessType}>
+                <select className="input-styled" value={form.businessType} onChange={set('businessType')}>
+                  {Object.entries(BUSINESS_TYPES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </Field>
+            )}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="submit" className="btn-primary" disabled={saving}><Save size={16} /> {saving ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        </form>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="parsed-card">
+            <TrustScore score={trust} />
+            <p className="muted small">Score = fulfilled ÷ (fulfilled + cancelled) × 100, from orders you completed or abandoned.</p>
+          </div>
+          <div className="parsed-card">
+            <dl className="kv">
+              <dt>Account type</dt><dd>{user.accountType === 'SMS_ONLY' ? 'SMS / USSD' : 'App'}</dd>
+              <dt>Role</dt><dd>{user.role.toLowerCase()}</dd>
+              {profile?.catalogItemCount !== undefined && (<><dt>Live catalog items</dt><dd>{profile.catalogItemCount}</dd></>)}
+              <dt>Member since</dt><dd>{date(user.createdAt)}</dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function BuyerAccount() {
   return (
     <div className="buyer-page">
-      <div className="page-header">
-        <div className="breadcrumb">
-          <span>BUYER WORKSPACE</span>
-          <span className="sep">/</span>
-          <span>ACCOUNT SETTINGS</span>
-        </div>
-        <div className="page-title-row">
-          <h1 className="page-title">BUSINESS PROFILE</h1>
-        </div>
-        <p className="page-subtitle">Manage company details, delivery locations, and M-Pesa billing credentials.</p>
-      </div>
-
-      {saved && (
-        <div className="alert-banner" style={{ borderColor: 'var(--primary)' }}>
-          <Check size={18} color="var(--primary)" />
-          <span>Profile information updated successfully!</span>
-        </div>
-      )}
-
-      <form onSubmit={handleSave} className="parsed-card" style={{ maxWidth: '800px' }}>
-        <div className="parsed-card-header">
-          <span className="parsed-card-title">COMPANY CREDENTIALS</span>
-          <span className="badge badge-fulfilled">VERIFIED BUYER</span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <div className="field-group">
-            <label>Company / Workshop Name</label>
-            <input
-              type="text"
-              className="input-styled"
-              value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
-            />
-          </div>
-
-          <div className="field-group">
-            <label>Registration Number (BRS / KRA)</label>
-            <input
-              type="text"
-              className="input-styled"
-              value={regNo}
-              onChange={(e) => setRegNo(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <div className="field-group">
-            <label>Contact Person</label>
-            <input
-              type="text"
-              className="input-styled"
-              value={contactName}
-              onChange={(e) => setContactName(e.target.value)}
-            />
-          </div>
-
-          <div className="field-group">
-            <label>Email Address</label>
-            <input
-              type="email"
-              className="input-styled"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-          <div className="field-group">
-            <label>M-Pesa Phone (STK Prompts)</label>
-            <input
-              type="text"
-              className="input-styled"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
-
-          <div className="field-group">
-            <label>City &amp; Region</label>
-            <input
-              type="text"
-              className="input-styled"
-              value="Nairobi, Kenya (EAT)"
-              disabled
-              style={{ opacity: 0.7 }}
-            />
-          </div>
-        </div>
-
-        <div className="field-group">
-          <label>Default Material Drop-off / Delivery Address</label>
-          <input
-            type="text"
-            className="input-styled"
-            value={deliveryAddress}
-            onChange={(e) => setDeliveryAddress(e.target.value)}
-          />
-        </div>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-          <button type="submit" className="btn-primary">
-            <Save size={16} /> Save Changes
-          </button>
-        </div>
-      </form>
+      <PageHeader crumbs={['Manufacturer workspace', 'Account']} title="BUSINESS PROFILE"
+        subtitle="Your company details, M-Pesa number and trust score." />
+      <ProfileForm showBusinessType />
     </div>
   );
 }

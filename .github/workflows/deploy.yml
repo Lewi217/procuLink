@@ -14,6 +14,23 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Tests run against a throwaway Postgres, never the production database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: proculink_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/proculink_test
+      SECRET_KEY: ci-only-secret-key-not-used-anywhere-else
+      ENVIRONMENT: development
+      INTERNAL_API_KEY: ci-internal-key
+      REDIS_URL: "redis://localhost:6379/0"
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -31,39 +48,41 @@ jobs:
       - name: Install Dependencies
         run: uv sync --frozen --no-cache
 
-      - name: Start Redis (Background)
-        uses: supercharge/redis-github-action@1.8.0
+      - name: Run migrations and seed demo data
+        run: |
+          uv run alembic upgrade head
+          uv run python -m app.scripts.seed_demo
 
       - name: Start FastAPI Server
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          REDIS_URL: "redis://localhost:6379/0"
-          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
-          AZURE_OPENAI_CHAT_DEPLOYMENT: "gpt-4.1"
-          AZURE_OPENAI_EMBEDDING_DEPLOYMENT: "text-embedding-3-large"
         run: |
           uv run uvicorn app.main:app --host 0.0.0.0 --port 8030 &
-          sleep 10
-          curl --retry 5 --retry-delay 2 --retry-connrefused -s http://localhost:8030/docs > /dev/null
+          curl --retry 10 --retry-delay 2 --retry-connrefused -sf http://localhost:8030/health
 
-      - name: Run E2E Tests
+      - name: Run E2E API Tests
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SECRET_KEY: ${{ secrets.SECRET_KEY }}
-          REDIS_URL: "redis://localhost:6379/0"
-          AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
-          AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
-          AZURE_OPENAI_CHAT_DEPLOYMENT: "gpt-4.1"
-          AZURE_OPENAI_EMBEDDING_DEPLOYMENT: "text-embedding-3-large"
-        run: |
-          uv run python tests/test_admin.py
-          uv run python tests/test_catalog.py
-          uv run python tests/test_rfq.py
+          BASE_URL: http://localhost:8030/api
+          ADMIN_PHONE: "+254700000001"
+          ADMIN_PASSWORD: "Admin@1234"
+        run: uv run python tests/test_e2e_api.py
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
 
   deploy:
-    needs: build-and-test
+    needs: [build-and-test, frontend-build]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/master'
     steps:
