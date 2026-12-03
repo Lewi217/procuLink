@@ -42,7 +42,7 @@ export default function BuyerOverview() {
     <div className="buyer-page">
       <PageHeader
         crumbs={[date(new Date().toISOString()), user.county || 'Kenya']}
-        title="YOUR PROCUREMENT"
+        title="Your procurement"
         subtitle="Buy together. Reach bulk prices faster."
         actions={<button className="btn-primary" onClick={() => navigate('/buyer/rfqs/new')}><Plus size={16} /> New RFQ</button>}
       />
@@ -67,7 +67,7 @@ export default function BuyerOverview() {
       ))}
 
       <div className="section-header">
-        <h2 className="section-title">ACTIVE RFQs</h2>
+        <h2 className="section-title">Active RFQs</h2>
         <span className="section-count">{String(rfqs.length).padStart(2, '0')} REQUESTS</span>
       </div>
 
@@ -104,7 +104,7 @@ export default function BuyerOverview() {
       )}
 
       <div className="section-header" style={{ marginTop: '1.75rem' }}>
-        <h2 className="section-title">ORDER REGISTER</h2>
+        <h2 className="section-title">Order register</h2>
         <Link to="/buyer/orders" className="view-all">View all →</Link>
       </div>
 

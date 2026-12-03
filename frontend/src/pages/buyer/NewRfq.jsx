@@ -157,7 +157,7 @@ export default function NewRfq() {
           <ArrowLeft size={14} /><span>MY RFQS</span><span className="sep">/</span>
           <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>NEW RFQ</span>
         </Link>
-        <h1 className="page-title" style={{ marginTop: '0.5rem' }}>REQUEST MATERIAL</h1>
+        <h1 className="page-title" style={{ marginTop: '0.5rem' }}>Request material</h1>
         <p className="page-subtitle">Tell us what you need in English or Swahili. We'll match it to a supplier pool.</p>
       </div>
 
@@ -208,7 +208,7 @@ export default function NewRfq() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
               {(pickerOpen || !item) && (
                 <div className="parsed-card">
-                  <div className="parsed-card-header"><span className="parsed-card-title">CHOOSE MATERIAL</span></div>
+                  <div className="parsed-card-header"><span className="parsed-card-title">Choose material</span></div>
                   <div className="toolbar"><div className="grow"><Search size={16} />
                     <input className="input-styled" autoFocus placeholder="Search the catalog…" value={pickerQuery} onChange={(e) => setPickerQuery(e.target.value)} />
                   </div></div>
@@ -247,7 +247,7 @@ export default function NewRfq() {
 
               {alternatives.length > 0 && !pickerOpen && (
                 <div className="parsed-card">
-                  <div className="parsed-card-header"><span className="parsed-card-title">NOT QUITE RIGHT?</span></div>
+                  <div className="parsed-card-header"><span className="parsed-card-title">Not quite right?</span></div>
                   <div className="option-list">
                     {alternatives.map((a) => (
                       <button key={a.catalogItemId} type="button" className={`option ${item?.id === a.catalogItemId ? 'selected' : ''}`} onClick={() => chooseItem(a.catalogItemId)}>
@@ -262,7 +262,7 @@ export default function NewRfq() {
 
             <div className="parsed-card">
               <div className="parsed-card-header">
-                <span className="parsed-card-title">YOUR REQUEST</span>
+                <span className="parsed-card-title">Your request</span>
                 {parseResult && <span className="badge-reviewed">{Math.round(parseResult.parseConfidence * 100)}% MATCH</span>}
               </div>
               <div className="parsed-fields-list">

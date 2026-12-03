@@ -36,7 +36,7 @@ export default function AdminUsers() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Admin console', 'Users']} title="USERS" subtitle="Manufacturers, suppliers and admins. Suspend accounts to block sign-in." />
+      <PageHeader crumbs={['Admin console', 'Users']} title="Users" subtitle="Manufacturers, suppliers and admins. Suspend accounts to block sign-in." />
       <form className="toolbar" onSubmit={(e) => { e.preventDefault(); setPage(1); setQuery(search.trim()); }}>
         <div className="grow"><Search size={16} />
           <input className="input-styled" placeholder="Search name, business, phone or email" value={search} onChange={(e) => setSearch(e.target.value)} />

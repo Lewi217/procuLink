@@ -30,7 +30,7 @@ export default function SupplierOverview() {
 
   return (
     <div className="supplier-page">
-      <PageHeader crumbs={[date(new Date().toISOString()), user.county || 'Kenya']} title="SUPPLY OPERATIONS"
+      <PageHeader crumbs={[date(new Date().toISOString()), user.county || 'Kenya']} title="Supply operations"
         subtitle="Monitor pooled demand. Keep your stock moving."
         actions={<button className="btn-secondary" onClick={() => navigate('/supplier/catalog')}><ListFilter size={16} /> Manage catalog</button>} />
 
@@ -41,7 +41,7 @@ export default function SupplierOverview() {
       </div>
 
       <div className="section-header">
-        <h2 className="section-title">MATERIAL CATALOG</h2>
+        <h2 className="section-title">Material catalog</h2>
         <Link to="/supplier/catalog" className="view-all">Manage →</Link>
       </div>
       {catalog.length === 0 ? (
@@ -71,7 +71,7 @@ export default function SupplierOverview() {
       <div className="demand-pool-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div className="section-header" style={{ marginTop: 0 }}>
-            <h2 className="section-title">INCOMING DEMAND</h2>
+            <h2 className="section-title">Incoming demand</h2>
             <Link to="/supplier/demand" className="view-all">{String(pools.length).padStart(2, '0')} POOLS →</Link>
           </div>
           {pools.length === 0 ? <Empty title="No open pools">Pools open as soon as a manufacturer requests one of your materials.</Empty> : (
@@ -90,7 +90,7 @@ export default function SupplierOverview() {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div className="section-header" style={{ marginTop: 0 }}>
-            <h2 className="section-title">ORDERS</h2>
+            <h2 className="section-title">Orders</h2>
             <Link to="/supplier/orders" className="view-all">All →</Link>
           </div>
           {active.length === 0 ? <Empty title="No active orders" /> : active.slice(0, 3).map((o) => (

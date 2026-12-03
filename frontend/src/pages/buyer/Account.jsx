@@ -53,7 +53,7 @@ export function ProfileForm({ showBusinessType }) {
       <div className="two-col-layout">
         <form onSubmit={save} className="parsed-card">
           <div className="parsed-card-header">
-            <span className="parsed-card-title">BUSINESS PROFILE</span>
+            <span className="parsed-card-title">Business profile</span>
             <span className={`badge ${verified ? 'badge-fulfilled' : 'badge-default'}`}>{verified ? 'VERIFIED' : 'UNVERIFIED'}</span>
           </div>
           <div className="form-grid-2">
@@ -109,7 +109,7 @@ export function ProfileForm({ showBusinessType }) {
 export default function BuyerAccount() {
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Manufacturer workspace', 'Account']} title="BUSINESS PROFILE"
+      <PageHeader crumbs={['Manufacturer workspace', 'Account']} title="Business profile"
         subtitle="Your company details, M-Pesa number and trust score." />
       <ProfileForm showBusinessType />
     </div>

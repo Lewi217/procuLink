@@ -30,7 +30,7 @@ export default function SupplierCatalog() {
 
   return (
     <div className="supplier-page">
-      <PageHeader crumbs={['Supplier workspace', 'Catalog']} title="MATERIAL CATALOG"
+      <PageHeader crumbs={['Supplier workspace', 'Catalog']} title="Material catalog"
         subtitle="Publish materials, manage stock and set the quantity that unlocks your bulk price."
         actions={<button className="btn-primary" onClick={() => setEditing(EMPTY)}><Plus size={16} /> Add material</button>} />
 

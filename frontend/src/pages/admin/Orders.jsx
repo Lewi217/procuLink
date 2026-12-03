@@ -36,7 +36,7 @@ export default function AdminOrders() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Admin console', 'Orders']} title="ALL ORDERS" subtitle="Monitor fulfilment and override order status when needed." />
+      <PageHeader crumbs={['Admin console', 'Orders']} title="All orders" subtitle="Monitor fulfilment and override order status when needed." />
       <Notice type="warning" title="Payments not connected yet">
         Until M-Pesa (PayHero) is integrated, use “Mark paid” to move an order past payment for testing and demos.
       </Notice>

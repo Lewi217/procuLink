@@ -30,7 +30,7 @@ export default function BuyerCatalog() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Manufacturer workspace', 'Catalog']} title="BROWSE MATERIALS"
+      <PageHeader crumbs={['Manufacturer workspace', 'Catalog']} title="Browse materials"
         subtitle="Compare retail and pooled bulk prices from verified suppliers." />
 
       <form className="toolbar" onSubmit={applySearch}>

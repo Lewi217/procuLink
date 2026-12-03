@@ -32,7 +32,7 @@ export function Milestones({ order }) {
   return (
     <div className="milestones-card">
       <div className="milestones-top-header">
-        <span className="milestones-title">ORDER MILESTONES</span>
+        <span className="milestones-title">Order milestones</span>
         <span className="milestones-ratio">{done} / {steps.length} COMPLETE</span>
       </div>
       <div className="stepper-horizontal">
@@ -73,7 +73,7 @@ export default function BuyerOrders() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Manufacturer workspace', 'Orders']} title="YOUR ORDERS"
+      <PageHeader crumbs={['Manufacturer workspace', 'Orders']} title="Your orders"
         subtitle="Pools that reached the bulk threshold become orders. Track payment, dispatch and delivery here." />
       {orders.length === 0 ? (
         <Empty title="No orders yet" action={<Link className="btn-primary" to="/buyer/rfqs/new">Request material →</Link>}>
@@ -131,7 +131,7 @@ function OrderDetail({ order, onChanged }) {
         <Link to="/buyer/orders" className="back-link"><ArrowLeft size={14} /><span>ALL ORDERS</span><span className="sep">/</span>
           <span style={{ color: 'var(--text-main)', fontWeight: 600 }}>{shortRef('ORD', order.id)}</span></Link>
         <div className="page-title-row">
-          <h1 className="page-title">TRACK YOUR ORDER</h1>
+          <h1 className="page-title">Track your order</h1>
           <div className="order-status-badge-group">
             <span className="mono-ref">{shortRef('ORD', order.id)}</span>
             <StatusBadge status={order.status} />
@@ -158,7 +158,7 @@ function OrderDetail({ order, onChanged }) {
           </div>
 
           <div className="order-delivery-box">
-            <h3 className="card-subhead">DELIVERY &amp; FULFILMENT</h3>
+            <h3 className="card-subhead">Delivery &amp; fulfilment</h3>
             {canConfirm ? (
               <>
                 <p className="muted">The supplier has dispatched this order. Once your {qty(mine.quantity, order.item?.unit)} arrives, confirm it here.</p>
@@ -178,7 +178,7 @@ function OrderDetail({ order, onChanged }) {
 
         <div className="payment-due-card">
           <div className="payment-card-header">
-            <span className="payment-card-title">{mine?.paymentStatus === 'COMPLETED' ? 'PAYMENT' : 'PAYMENT DUE'}</span>
+            <span className="payment-card-title">{mine?.paymentStatus === 'COMPLETED' ? 'Payment' : 'Payment due'}</span>
             <StatusBadge status={mine?.paymentStatus} />
           </div>
           <div className="payment-line-items">

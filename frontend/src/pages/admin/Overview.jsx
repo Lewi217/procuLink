@@ -23,7 +23,7 @@ export default function AdminOverview() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Admin console']} title="PLATFORM DASHBOARD" subtitle="Users, demand and order flow across ProcuLink." />
+      <PageHeader crumbs={['Admin console']} title="Platform dashboard" subtitle="Users, demand and order flow across ProcuLink." />
       <div className="stats-row" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         <StatCard label="Total users" value={num(stats.totalUsers)} sub="ALL ROLES" />
         <StatCard label="Active pools" value={num(stats.activePools)} sub="FILLING" />
@@ -33,7 +33,7 @@ export default function AdminOverview() {
 
       <div className="two-col-layout">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div className="section-header"><h2 className="section-title">POOLS CLOSEST TO LOCKING</h2><Link className="view-all" to="/admin/pools">Manage →</Link></div>
+          <div className="section-header"><h2 className="section-title">Pools closest to locking</h2><Link className="view-all" to="/admin/pools">Manage →</Link></div>
           {nearlyFull.length === 0 ? <Empty title="No open pools" /> : nearlyFull.map((p) => (
             <div key={p.id} className="list-card">
               <div className="row-between"><span className="strong">{p.catalogItemName}</span><span className="muted small">{p.supplierName}</span></div>
@@ -42,7 +42,7 @@ export default function AdminOverview() {
           ))}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <div className="section-header"><h2 className="section-title">ORDERS IN FLIGHT</h2><Link className="view-all" to="/admin/orders">Manage →</Link></div>
+          <div className="section-header"><h2 className="section-title">Orders in flight</h2><Link className="view-all" to="/admin/orders">Manage →</Link></div>
           {orders.length === 0 ? <Empty title="No active orders" /> : orders.map((o) => (
             <div key={o.id} className="list-card">
               <div className="row-between"><span className="rfq-ref">{shortRef('ORD', o.id)}</span><StatusBadge status={o.status} /></div>

@@ -16,7 +16,7 @@ export default function AdminPools() {
 
   return (
     <div className="buyer-page">
-      <PageHeader crumbs={['Admin console', 'Pools']} title="AGGREGATION POOLS"
+      <PageHeader crumbs={['Admin console', 'Pools']} title="Aggregation pools"
         subtitle="Pools lock automatically at their threshold. Lock one early here to create its order now." />
       {flash && <Notice type="success" onClose={() => setFlash(null)}>{flash}</Notice>}
       <div className="tabs">

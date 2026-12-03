@@ -7,7 +7,7 @@ import './Supplier.css';
 export default function SupplierAccount() {
   return (
     <div className="supplier-page">
-      <PageHeader crumbs={['Supplier workspace', 'Account']} title="SUPPLIER PROFILE"
+      <PageHeader crumbs={['Supplier workspace', 'Account']} title="Supplier profile"
         subtitle="Business details buyers see, and your trust score." />
       <ProfileForm />
     </div>

@@ -29,7 +29,7 @@ export default function SupplierOrders() {
   const orders = list.data.filter((o) => !status || o.status === status);
   return (
     <div className="supplier-page">
-      <PageHeader crumbs={['Supplier workspace', 'Orders']} title="INCOMING ORDERS"
+      <PageHeader crumbs={['Supplier workspace', 'Orders']} title="Incoming orders"
         subtitle="Each locked pool becomes one bulk order. Dispatch once it's paid, then mark it delivered." />
       <div className="tabs">
         {FILTERS.map(([v, l]) => (
@@ -126,7 +126,7 @@ function SupplierOrderDetail({ order, onChanged }) {
         </div>
       </div>
 
-      <div className="section-header"><h2 className="section-title">BUYERS IN THIS ORDER</h2><span className="section-count">{contribs.length}</span></div>
+      <div className="section-header"><h2 className="section-title">Buyers in this order</h2><span className="section-count">{contribs.length}</span></div>
       <div className="table-wrapper">
         <table className="data-table">
           <thead><tr><th>BUYER</th><th>QUANTITY</th><th>AMOUNT</th><th>PAYMENT</th><th>DELIVERY</th></tr></thead>

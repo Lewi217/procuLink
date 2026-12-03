@@ -27,7 +27,7 @@ export default function SupplierDemand() {
 
   return (
     <div className="supplier-page">
-      <PageHeader crumbs={['Supplier workspace', 'Demand']} title="DEMAND AGGREGATION"
+      <PageHeader crumbs={['Supplier workspace', 'Demand']} title="Demand aggregation"
         subtitle="Pools fill as manufacturers request your materials. They lock automatically at your bulk threshold." />
 
       <div className="stats-row">

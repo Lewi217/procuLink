@@ -1,45 +1,75 @@
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
+/* ---------------------------------------------------------------------------
+   JUMUA design tokens. Fonts are loaded in index.html.
+   --------------------------------------------------------------------------- */
 :root {
-  /* Common variables */
+  /* Brand */
   --primary: #F97316;
-  --primary-hover: #ea580c;
+  --primary-hover: #EA580C;
+  --primary-strong: #FF8A3D;
   --primary-text: #FFFFFF;
-  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-display: 'Barlow Condensed', -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-  
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.5rem;
-  
-  /* Light Theme (Default) */
-  --bg-base: #F9FAFB;
+  --primary-soft: rgba(249, 115, 22, 0.12);
+  --primary-ring: rgba(249, 115, 22, 0.28);
+  --gradient-primary: linear-gradient(135deg, #FF9A4D 0%, #F97316 48%, #E85D0C 100%);
+  --glow-primary: 0 10px 24px -10px rgba(249, 115, 22, 0.75);
+
+  /* Type */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Shape */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Light theme */
+  --bg-base: #F4F5F8;
   --bg-surface: #FFFFFF;
-  --bg-surface-hover: #F3F4F6;
-  --text-main: #111827;
-  --text-muted: #6B7280;
-  --border-color: #E5E7EB;
-  --border-light: #F3F4F6;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  
+  --bg-surface-2: #F9FAFC;
+  --bg-surface-hover: #F1F3F7;
+  --text-main: #0F172A;
+  --text-muted: #556070;
+  --text-subtle: #8892A2;
+  --border-color: #E3E7ED;
+  --border-light: #EEF1F5;
+  --border-strong: #D2D8E0;
+  --track: #E8EBF0;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -10px rgba(15, 23, 42, 0.14);
+  --shadow-lg: 0 30px 60px -20px rgba(15, 23, 42, 0.25);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  --page-glow: radial-gradient(1100px 560px at 100% -10%, rgba(249, 115, 22, 0.07), transparent 60%);
+
   --status-success: #10B981;
   --status-warning: #F59E0B;
   --status-error: #EF4444;
+  --status-info: #0EA5E9;
+
+  color-scheme: light;
 }
 
 [data-theme="dark"] {
-  /* Dark Theme - Matched exactly to JUMUA UI screenshots */
-  --bg-base: #111519;
-  --bg-surface: #181d23;
-  --bg-surface-hover: #212730;
-  --text-main: #F3F4F6;
-  --text-muted: #8E9BAE;
-  --border-color: #27303B;
-  --border-light: #1D232A;
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5);
+  --bg-base: #0A0D12;
+  --bg-surface: #11151C;
+  --bg-surface-2: #151A22;
+  --bg-surface-hover: #1A2029;
+  --text-main: #EEF1F6;
+  --text-muted: #9AA4B3;
+  --text-subtle: #6C7686;
+  --border-color: rgba(148, 163, 184, 0.13);
+  --border-light: rgba(148, 163, 184, 0.07);
+  --border-strong: rgba(148, 163, 184, 0.24);
+  --track: rgba(148, 163, 184, 0.14);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 32px -12px rgba(0, 0, 0, 0.65);
+  --shadow-lg: 0 30px 70px -20px rgba(0, 0, 0, 0.8);
+  --card-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --page-glow:
+    radial-gradient(1000px 520px at 88% -14%, rgba(249, 115, 22, 0.11), transparent 60%),
+    radial-gradient(900px 520px at -12% 112%, rgba(56, 189, 248, 0.05), transparent 60%);
+
+  color-scheme: dark;
 }
 
 * {
@@ -48,13 +78,23 @@
   padding: 0;
 }
 
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv11', 'ss01', 'ss03';
+}
+
 html, body {
   font-family: var(--font-family);
-  background-color: var(--bg-base);
+  background: var(--page-glow), var(--bg-base);
+  background-attachment: fixed;
   color: var(--text-main);
-  line-height: 1.5;
+  line-height: 1.55;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
+
+::selection { background: rgba(249, 115, 22, 0.28); }
 
 a {
   color: var(--primary);
@@ -62,23 +102,38 @@ a {
   transition: color 0.2s;
 }
 
-a:hover {
-  color: var(--primary-hover);
-}
+a:hover { color: var(--primary-hover); }
 
 button {
   font-family: inherit;
   cursor: pointer;
 }
 
-/* Typography Helpers */
-h1, h2, h3, h4, h5, h6 {
-  color: var(--text-main);
-  font-weight: 600;
-  line-height: 1.2;
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
-/* Utility classes for layout */
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+  color: var(--text-main);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+/* Numbers line up in tables, stats and prices */
+.stat-value, .mono, .pool-pct, .data-table td, .payment-total-big,
+.matching-pool-price, .order-item-qty, .trust-score-value, .locked-pool-price {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Thin, theme-aware scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+
 .container {
   max-width: 1280px;
   margin: 0 auto;
@@ -90,3 +145,7 @@ h1, h2, h3, h4, h5, h6 {
 .justify-between { justify-content: space-between; }
 .gap-2 { gap: 0.5rem; }
 .gap-4 { gap: 1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
